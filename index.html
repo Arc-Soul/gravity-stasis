@@ -269,10 +269,10 @@ const T=(k,...a)=>{const v=I18N[LANG][k];return typeof v==='function'?v(...a):v}
 // ---------- 可調參數 ----------
 const CFG={
   platformCount:16,   // 開場石塊數（之後不再補，只會被 boss 打掉）
-  minPlatforms:5,     // 平台最少保留 5 塊（不同高度），不再全部消失
+  minPlatforms:0,     // 平台會隨時間逐漸被打完
   aboveH:4,           // 視野內至少要有一塊比你高這麼多的平台（仰視）
   chaseChance:.5,     // 第二階段：每次攻擊後接一發「追擊」的機率
-  collapseTime:85,    // 幾秒內平台全部崩塌（被擊碎的數量跟著時間解鎖；額度外被打中的平台只會被轟飛）
+  collapseTime:101,    // 幾秒內平台全部崩塌（被擊碎的數量跟著時間解鎖；額度外被打中的平台只會被轟飛）
   jumpRange:26,       // 只用於生成時的石塊間距參考，玩家跳躍沒有距離限制
   bossHP:330,        // 每發命中弱點扣 1
   idleTime:2.2,       // （以下三項已改由下方難度曲線控制：見 idleDur/chargeT/focusT）       // 兩次攻擊之間（會隨 boss 受傷縮短）
@@ -549,7 +549,9 @@ function predictCam(L,n){
 const easeInOut=k=>k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;
 // 讓 cam 看得到的安全平台至少 need 塊：把看不到的平台移進視野
 function relocateFor(cam,L,keep,need,dur,visList){
-  const usable=p=>p.state!=='dead'&&p.state!=='hold'&&!p.doomed&&p!==keep&&p!==pl.plat;
+  // 不移動：你腳下那塊、你正要跳去／飛向的那塊
+  const jt=pl.state==='fly'&&pl.fly?pl.fly.target:pl.state==='pre'?pl.preTarget:null;
+  const usable=p=>p.state!=='dead'&&p.state!=='hold'&&!p.doomed&&p!==keep&&p!==pl.plat&&p!==jt;
   const vis=visList||platforms.filter(p=>usable(p)&&inViewOf(cam,p.to,p));
   let lack=need-vis.length;if(lack<=0&&!vis.some(p=>p.to.y>L.y+CFG.aboveH))lack=1;if(lack<=0)return 0;
   // 優先移動閒置的，再來是正在移動中的
@@ -1430,7 +1432,7 @@ function fire(){
   // boss 發射後，你下一次踏上平台時，沒打爆的弱點會恢復次數
   resetPending=true;
   // 超過崩塌時間：每輪再額外崩掉一塊你沒站的平台
-  if(false){/* 已取消：時間到全部崩塌 */const o=platforms.filter(p=>p.state!=='dead'&&p!==pl.plat&&!(pl.fly&&pl.state==='fly'&&p===pl.fly.target));if(o.length)shatter(o[Math.floor(Math.random()*o.length)])}
+  if(tBattle>CFG.collapseTime&&state==='battle'){/* 時間到：剩下的平台逐一崩塌 */const o=platforms.filter(p=>p.state!=='dead'&&p!==pl.plat&&!(pl.fly&&pl.state==='fly'&&p===pl.fly.target));if(o.length)shatter(o[Math.floor(Math.random()*o.length)])}
   atk.count++;
   const lost=atk.targets.length;atk.targets=[];
   if(state==='battle'){
