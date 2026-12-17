@@ -317,7 +317,7 @@ const cv=renderer.domElement;
 
 const scene=new THREE.Scene();
 scene.fog=new THREE.FogExp2(0x090c12,0.0065);
-const camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,0.1,900);
+const camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,0.3,900);
 
 const composer=new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene,camera));
@@ -338,7 +338,7 @@ const rimL=new THREE.DirectionalLight(0x6f9cff,0.7);rimL.position.set(45,12,-55)
 
 const sky=new THREE.Mesh(new THREE.SphereGeometry(600,32,16),new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,
   vertexShader:'varying vec3 vp;void main(){vp=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader:'varying vec3 vp;float n(vec3 p){return sin(p.x*3.1+sin(p.y*2.3))*sin(p.y*2.7+sin(p.z*1.9))*sin(p.z*3.3+sin(p.x*2.1));}void main(){float h=vp.y;vec3 top=vec3(.006,.008,.02);vec3 mid=vec3(.025,.03,.055);vec3 low=vec3(.06,.025,.02);vec3 c=h>0.?mix(mid,top,smoothstep(0.,.6,h)):mix(mid,low,smoothstep(0.,-.45,h));float neb=n(vp*2.)*.5+n(vp*4.3)*.3+n(vp*8.1)*.2;neb=smoothstep(.05,.6,neb);c+=neb*mix(vec3(.08,.03,.1),vec3(.02,.06,.09),smoothstep(-.3,.4,vp.x))*.9;gl_FragColor=vec4(c,1.);}'}));
+  fragmentShader:'varying vec3 vp;float n(vec3 p){return sin(p.x*3.1+sin(p.y*2.3))*sin(p.y*2.7+sin(p.z*1.9))*sin(p.z*3.3+sin(p.x*2.1));}void main(){float h=vp.y;vec3 top=vec3(.006,.008,.02);vec3 mid=vec3(.025,.03,.055);vec3 low=vec3(.06,.025,.02);vec3 c=h>0.?mix(mid,top,smoothstep(0.,.6,h)):mix(mid,low,smoothstep(0.,.45,-h));float neb=n(vp*2.)*.5+n(vp*4.3)*.3+n(vp*8.1)*.2;neb=smoothstep(.05,.6,neb);c+=neb*mix(vec3(.08,.03,.1),vec3(.02,.06,.09),smoothstep(-.3,.4,vp.x))*.9;gl_FragColor=vec4(clamp(c,0.,1.),1.);}'}));
 scene.add(sky);
 
 // 漂浮塵埃
@@ -1625,6 +1625,7 @@ function hitBody(pt,n=1){
 }
 function die(reason){
   if(state!=='battle'||(TEST&&window.__GOD))return;
+  clearHazards();
   setState('dead');tsTarget=.25;AU.lose();cam.shake=Math.max(cam.shake,1.2);
   msg('','');
   after(.35,()=>showMenu('lose',reason));
@@ -1816,6 +1817,9 @@ function updateStaggerFX(dt){
   if(!on&&STG.wasOn){seamM.color.setRGB(.2,.45,.6);AU.armorClose();burst(boss.root.position,0x9fe8ff,9,.45);cam.shake=Math.max(cam.shake,.45)}
   STG.wasOn=on;
 }
+// 遊戲結束時清掉場上的光束、地雷、飛彈，避免結算畫面背後殘留發光物體
+function clearHazards(){for(const m of mines)scene.remove(m.m);mines.length=0;for(const m of missiles)scene.remove(m.g);missiles.length=0;
+  if(sweep){scene.remove(sweep.g);scene.remove(sweep.warnG);sweep=null}SP.kind=null;tractor.visible=false;tether.visible=false;AU.absorb(false)}
 function resetMech(){
   PHP.hp=3;PHP.inv=0;finalStage=false;STG.wasOn=false;STG.open=0;rings.forEach(m=>m.scale.setScalar(1));seamM.color.setRGB(.2,.45,.6);SP.force=null;STG.v=0;STG.t=0;STG.drop=0;boss.root.position.y=BOSS_POS.y;SP.kind=null;SP.cd=14;SP.last=null;
   for(const s of shell)s.m.parent&&s.m.parent.remove(s.m);shell.length=0;
@@ -2289,7 +2293,7 @@ applyLang();
 reset();
 if(TEST){window.__poseCam=(ox,oy,oz,lx,ly,lz)=>{pl.g.updateMatrixWorld(true);const c=pl.g.localToWorld(new V3(ox,oy,oz)),l=pl.g.localToWorld(new V3(lx,ly,lz));camera.position.copy(c);camera.lookAt(l);camera.fov=40;camera.updateProjectionMatrix();camera.updateMatrixWorld();composer.render()};
 window.__setArm=(o)=>{for(const k in o){const v=o[k];if(k==='gunP')R.gun.position.set(...v),GUN0.set(...v),gunCur.set(...v);else if(BASE[k]){BASE[k].set(...v);PS[k].set(...v)}}};
-window.__g={get finalStage(){return finalStage},get phase(){return phase},missiles,hitBody,PHP,STG,SP,mines,shell,startSpecial,startStagger,addStagger,get sweep(){return sweep},get selPlat(){return selPlat},select:p=>{selPlat=p},cycleSel,WPN,held,startSwap,startReload,launchRock,triggerFire,setAbsorb:v=>{absorbing=v},setFiring:v=>{firing=v},F,get wreck(){return wreck},setSink:v=>{WRECK_SINK=v},step,render:()=>composer.render(),start,tryJump,fireBeam,openWeak,get state(){return state},pl,atk,boss,get platforms(){return platforms},CFG,AU,st,get phase(){return phase},cine,killBoss,cam:camera,hover,weaks,level,diff,plates,armorLen:()=>armor.length,ownBlocks:()=>{scene.updateMatrixWorld();return pl.state==="stand"&&pl.plat?blocksBoss(pl.plat):false},get flyMid(){return flyMid},get timeScale(){return timeScale},bossNDC:()=>{const q=boss.root.position.clone().project(camera);return [q.x,q.y]},clickable:()=>{scene.updateMatrixWorld();const out={vis:0,visDoom:0,alive:0,aliveSafe:0};for(const p of platforms){if(p.state==='dead'||p===pl.plat)continue;out.alive++;if(!p.doomed&&p.state==='idle')out.aliveSafe++;const q=topOf(p,new V3()).project(camera);if(q.z>1||Math.abs(q.x)>.96||Math.abs(q.y)>.92)continue;setPtr((q.x*.5+.5)*innerWidth,(-q.y*.5+.5)*innerHeight);updateHover();if(hover.plat===p&&p.state==='idle'){if(p.doomed)out.visDoom++;else{out.vis++;if(topOf(p,new V3()).y>pl.pos.y+CFG.aboveH)out.visAbove=(out.visAbove||0)+1}}}return out},pointAt:(v)=>{scene.updateMatrixWorld();const q=v.clone().project(camera);setPtr((q.x*.5+.5)*innerWidth,(-q.y*.5+.5)*innerHeight);updateHover();return hover.what||(hover.plat?'plat':'')},setYawTo:(v)=>{for(let i=0;i<4;i++){tV.copy(v).sub(camera.position);pl.yaw=Math.atan2(-tV.x,-tV.z);pl.pitch=Math.atan2(tV.y,Math.hypot(tV.x,tV.z));updateCamera(0)}},_old:(v)=>{tV.copy(v).sub(pl.pos).sub(new V3(0,1.55,0));pl.yaw=Math.atan2(-tV.x,-tV.z);pl.pitch=Math.atan2(tV.y,Math.hypot(tV.x,tV.z))},topOf}}
+window.__scene=scene;window.__frags=frags;window.__g={get finalStage(){return finalStage},get phase(){return phase},missiles,hitBody,PHP,STG,SP,mines,shell,startSpecial,startStagger,addStagger,get sweep(){return sweep},get selPlat(){return selPlat},select:p=>{selPlat=p},cycleSel,WPN,held,startSwap,startReload,launchRock,triggerFire,setAbsorb:v=>{absorbing=v},setFiring:v=>{firing=v},F,get wreck(){return wreck},setSink:v=>{WRECK_SINK=v},step,render:()=>composer.render(),start,tryJump,fireBeam,openWeak,get state(){return state},pl,atk,boss,get platforms(){return platforms},CFG,AU,st,get phase(){return phase},cine,killBoss,cam:camera,hover,weaks,level,diff,plates,armorLen:()=>armor.length,ownBlocks:()=>{scene.updateMatrixWorld();return pl.state==="stand"&&pl.plat?blocksBoss(pl.plat):false},get flyMid(){return flyMid},get timeScale(){return timeScale},bossNDC:()=>{const q=boss.root.position.clone().project(camera);return [q.x,q.y]},clickable:()=>{scene.updateMatrixWorld();const out={vis:0,visDoom:0,alive:0,aliveSafe:0};for(const p of platforms){if(p.state==='dead'||p===pl.plat)continue;out.alive++;if(!p.doomed&&p.state==='idle')out.aliveSafe++;const q=topOf(p,new V3()).project(camera);if(q.z>1||Math.abs(q.x)>.96||Math.abs(q.y)>.92)continue;setPtr((q.x*.5+.5)*innerWidth,(-q.y*.5+.5)*innerHeight);updateHover();if(hover.plat===p&&p.state==='idle'){if(p.doomed)out.visDoom++;else{out.vis++;if(topOf(p,new V3()).y>pl.pos.y+CFG.aboveH)out.visAbove=(out.visAbove||0)+1}}}return out},pointAt:(v)=>{scene.updateMatrixWorld();const q=v.clone().project(camera);setPtr((q.x*.5+.5)*innerWidth,(-q.y*.5+.5)*innerHeight);updateHover();return hover.what||(hover.plat?'plat':'')},setYawTo:(v)=>{for(let i=0;i<4;i++){tV.copy(v).sub(camera.position);pl.yaw=Math.atan2(-tV.x,-tV.z);pl.pitch=Math.atan2(tV.y,Math.hypot(tV.x,tV.z));updateCamera(0)}},_old:(v)=>{tV.copy(v).sub(pl.pos).sub(new V3(0,1.55,0));pl.yaw=Math.atan2(-tV.x,-tV.z);pl.pitch=Math.atan2(tV.y,Math.hypot(tV.x,tV.z))},topOf}}
 else requestAnimationFrame(loop);
 </script>
 </body>
